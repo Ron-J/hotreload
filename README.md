@@ -119,7 +119,7 @@ Run the hot reload tool using the following command:
 
 ```
 ./bin/hotreload \
-  --root ./examples/myproject \
+  --root ./myproject \
   --build "go build -o ./bin/server ./cmd/server" \
   --exec "./bin/server"
 ```
@@ -145,7 +145,7 @@ make test
 Then modify the server source code:
 
 ```
-examples/myproject/cmd/server/main.go
+myproject/cmd/server/main.go
 ```
 
 Saving the file will automatically trigger:
@@ -199,8 +199,7 @@ This prevents unnecessary rebuilds and infinite rebuild loops.
 | Command             | Description                           |
 | ------------------- | ------------------------------------- |
 | `make build`        | Build the hotreload CLI               |
-| `make build-server` | Build the example test server         |
-| `make run-server`   | Run the example server directly       |
+| `make run`          | Run hotreload with temporary build    |
 | `make test`         | Run hotreload with the example server |
 | `make clean`        | Remove compiled binaries              |
 
@@ -214,14 +213,6 @@ This prevents unnecessary rebuilds and infinite rebuild loops.
 
 ---
 
-## Limitations
-
-* Designed primarily for development environments
-* Currently optimized for Linux/WSL environments
-* Very large repositories may require tuning filesystem watcher limits
-
----
-
 ## Future Improvements
 
 Possible enhancements include:
@@ -230,7 +221,6 @@ Possible enhancements include:
 * configurable debounce timing
 * cross-platform process management improvements
 * file extension filtering (watch only `.go` files)
-* colored terminal logs
 
 ---
 
