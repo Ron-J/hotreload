@@ -16,6 +16,7 @@ type Runner struct {
 	rootDir string
 	cmd *exec.Cmd
 	mu  sync.Mutex
+	lastStart time.Time
 }
 
 func New(rootDir string, execCmd string, logger *slog.Logger) *Runner {
@@ -33,7 +34,7 @@ func (r *Runner) Start(ctx context.Context) error {
 
 	cmd := exec.CommandContext(ctx, "sh", "-c", r.execCmd)
 	cmd.Dir = r.rootDir
-	// Create new process group so we can kill children
+
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,
 	}
@@ -47,15 +48,24 @@ func (r *Runner) Start(ctx context.Context) error {
 	}
 
 	r.cmd = cmd
+	r.lastStart = time.Now()
 
 	r.logger.Info("server started", "pid", cmd.Process.Pid)
 
 	go func() {
 		err := cmd.Wait()
+
+		runDuration := time.Since(r.lastStart)
+
 		if err != nil {
 			r.logger.Warn("server exited", "error", err)
-		} else {
-			r.logger.Info("server exited")
+		}
+
+		if runDuration < 2*time.Second {
+			r.logger.Warn("server crashed too quickly, delaying restart",
+				"runtime", runDuration)
+
+			time.Sleep(3 * time.Second)
 		}
 	}()
 
