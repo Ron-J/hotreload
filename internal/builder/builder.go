@@ -5,11 +5,15 @@ import (
 	"log/slog"
 	"os"
 	"os/exec"
+	"sync"
 )
 
 type Builder struct {
 	buildCmd string
 	logger   *slog.Logger
+
+	mu     sync.Mutex
+	cancel context.CancelFunc
 }
 
 func New(buildCmd string, logger *slog.Logger) *Builder {
@@ -19,7 +23,20 @@ func New(buildCmd string, logger *slog.Logger) *Builder {
 	}
 }
 
-func (b *Builder) Build(ctx context.Context) error {
+func (b *Builder) Build() error {
+
+	b.mu.Lock()
+
+	// cancel previous build if running
+	if b.cancel != nil {
+		b.logger.Info("cancelling previous build")
+		b.cancel()
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	b.cancel = cancel
+
+	b.mu.Unlock()
 
 	b.logger.Info("starting build")
 
@@ -29,6 +46,12 @@ func (b *Builder) Build(ctx context.Context) error {
 	cmd.Stderr = os.Stderr
 
 	err := cmd.Run()
+
+	if ctx.Err() == context.Canceled {
+		b.logger.Warn("build cancelled")
+		return ctx.Err()
+	}
+
 	if err != nil {
 		b.logger.Error("build failed", "error", err)
 		return err

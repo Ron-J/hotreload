@@ -1,90 +1,90 @@
 package main
 
 import (
+	"context"
 	"flag"
-	"fmt"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
+	"hotreload/internal/builder"
 	"hotreload/internal/config"
+	"hotreload/internal/debounce"
+	"hotreload/internal/runner"
+	"hotreload/internal/watcher"
 )
 
 func main() {
 
-	// CLI flags
-	root := flag.String("root", "", "Root project directory to watch")
-	buildCmd := flag.String("build", "", "Build command to execute")
-	execCmd := flag.String("exec", "", "Command to run the server")
+	root := flag.String("root", "", "Root project directory")
+	buildCmd := flag.String("build", "", "Build command")
+	execCmd := flag.String("exec", "", "Run command")
 
 	flag.Parse()
 
-	// Validate inputs
 	if *root == "" || *buildCmd == "" || *execCmd == "" {
-		fmt.Println("Usage:")
-		fmt.Println(`hotreload --root <project-folder> --build "<build-command>" --exec "<run-command>"`)
+		flag.Usage()
 		os.Exit(1)
 	}
 
-	// Resolve absolute path
 	absRoot, err := filepath.Abs(*root)
 	if err != nil {
-		fmt.Println("Failed to resolve root directory:", err)
-		os.Exit(1)
+		panic(err)
 	}
 
-	// Initialize logger
-	logger := slog.New(slog.NewTextHandler(os.Stdout, &slog.HandlerOptions{
-		Level: slog.LevelInfo,
-	}))
+	logger := slog.New(slog.NewTextHandler(os.Stdout, nil))
 
-	logger.Info("Starting hotreload",
-		"root", absRoot,
-		"build", *buildCmd,
-		"exec", *execCmd,
-	)
-
-	// Build config
 	cfg := config.Config{
 		RootDir:  absRoot,
 		BuildCmd: *buildCmd,
 		ExecCmd:  *execCmd,
 	}
 
-	// Pass config to application runner
-	err = run(cfg, logger)
+	ctx := context.Background()
+
+	// components
+	w, err := watcher.New(cfg.RootDir, logger)
 	if err != nil {
-		logger.Error("Hotreload failed", "error", err)
-		os.Exit(1)
+		panic(err)
 	}
 
-	// Watcher +Debouncer setup (placeholder)
-	w, _ := watcher.New(cfg.RootDir, logger)
-	d := debounce.New(300 * time.Millisecond)
+	d := debounce.New(400 * time.Millisecond)
 
+	b := builder.New(cfg.BuildCmd, logger)
+
+	r := runner.New(cfg.ExecCmd, logger)
+
+	// start watcher
 	w.Start()
 
+	// watcher -> debounce
 	go func() {
 		for range w.Events() {
+			logger.Info("file change detected")
 			d.Trigger()
 		}
 	}()
 
+	// initial build
+	err = b.Build()
+	if err == nil {
+		r.Start(ctx)
+	}
+
+	// debounce -> rebuild
 	for range d.Events() {
-		logger.Info("debounced change detected")
-		// run build + restart server
+
+		logger.Info("rebuilding project")
+
+		err := b.Build()
+		if err != nil {
+			continue
+		}
+
+		err = r.Restart(ctx)
+		if err != nil {
+			logger.Error("restart failed", "error", err)
+		}
 	}
 }
-
-func run(cfg config.Config, logger *slog.Logger) error {
-
-	logger.Info("Configuration loaded",
-		"root", cfg.RootDir,
-	)
-
-	// Later this will start watcher + builder + runner
-	logger.Info("Hotreload system ready")
-
-	select {}
-}
-
