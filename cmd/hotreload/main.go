@@ -51,9 +51,9 @@ func main() {
 
 	d := debounce.New(400 * time.Millisecond)
 
-	b := builder.New(cfg.BuildCmd, logger)
+	b := builder.New(cfg.RootDir, cfg.BuildCmd, logger)
 
-	r := runner.New(cfg.ExecCmd, logger)
+	r := runner.New(cfg.RootDir, cfg.ExecCmd, logger)
 
 	// start watcher
 	w.Start()

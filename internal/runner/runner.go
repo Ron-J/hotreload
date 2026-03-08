@@ -13,15 +13,16 @@ import (
 type Runner struct {
 	execCmd string
 	logger  *slog.Logger
-
+	rootDir string
 	cmd *exec.Cmd
 	mu  sync.Mutex
 }
 
-func New(execCmd string, logger *slog.Logger) *Runner {
+func New(rootDir string, execCmd string, logger *slog.Logger) *Runner {
 	return &Runner{
 		execCmd: execCmd,
 		logger:  logger,
+		rootDir: rootDir,
 	}
 }
 
@@ -31,7 +32,7 @@ func (r *Runner) Start(ctx context.Context) error {
 	defer r.mu.Unlock()
 
 	cmd := exec.CommandContext(ctx, "sh", "-c", r.execCmd)
-
+	cmd.Dir = r.rootDir
 	// Create new process group so we can kill children
 	cmd.SysProcAttr = &syscall.SysProcAttr{
 		Setpgid: true,

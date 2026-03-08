@@ -11,15 +11,16 @@ import (
 type Builder struct {
 	buildCmd string
 	logger   *slog.Logger
-
+	rootDir string
 	mu     sync.Mutex
 	cancel context.CancelFunc
 }
 
-func New(buildCmd string, logger *slog.Logger) *Builder {
+func New(rootDir string, buildCmd string, logger *slog.Logger) *Builder {
 	return &Builder{
 		buildCmd: buildCmd,
 		logger:   logger,
+		rootDir: rootDir,
 	}
 }
 
@@ -41,7 +42,8 @@ func (b *Builder) Build() error {
 	b.logger.Info("starting build")
 
 	cmd := exec.CommandContext(ctx, "sh", "-c", b.buildCmd)
-
+	cmd.Dir = b.rootDir
+	
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 
